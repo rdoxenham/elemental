@@ -1,5 +1,5 @@
 /*
-Copyright © 2022-2026 SUSE LLC
+Copyright © 2022-2027 SUSE LLC
 SPDX-License-Identifier: Apache-2.0
 
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -359,5 +359,38 @@ var _ = Describe("Grub tests", Label("bootloader", "grub"), func() {
 		Expect(vfs.Exists(tfs, "/target/dir/boot/opensuse-tumbleweed/6.14.4-1-default/vmlinuz")).To(BeTrue())
 		Expect(vfs.Exists(tfs, "/target/dir/boot/opensuse-tumbleweed/6.14.4-1-default/.vmlinuz.hmac")).To(BeTrue())
 		Expect(vfs.Exists(tfs, "/target/dir/boot/opensuse-tumbleweed/6.14.4-1-default/initrd")).To(BeTrue())
+	})
+
+	It("Reads and sets the kernel command line of existing boot entries", func() {
+		i.KernelCmdline = `root=LABEL=SYSTEM quiet dyndbg="file foo.c +p"`
+		Expect(grub.Install(i)).To(Succeed())
+
+		cmdline, err := grub.KernelCmdline(i.Target, bootloader.DefaultBootID)
+		Expect(err).NotTo(HaveOccurred())
+		Expect(cmdline).To(Equal(`root=LABEL=SYSTEM quiet dyndbg="file foo.c +p"`))
+
+		runner.ClearCmds()
+		Expect(grub.SetKernelCmdline(i.Target, "root=LABEL=SYSTEM iommu=pt", "1", bootloader.DefaultBootID)).To(Succeed())
+		Expect(runner.CmdsMatch([][]string{
+			{"grub2-editenv", "/target/dir/boot/loader/entries/1", "set", "cmdline=root=LABEL=SYSTEM iommu=pt"},
+			{"grub2-editenv", "/target/dir/boot/loader/entries/active", "set", "cmdline=root=LABEL=SYSTEM iommu=pt"},
+		})).To(Succeed())
+
+		cmdline, err = grub.KernelCmdline(i.Target, "1")
+		Expect(err).NotTo(HaveOccurred())
+		Expect(cmdline).To(Equal("root=LABEL=SYSTEM iommu=pt"))
+	})
+
+	It("Fails to set the kernel command line of non existing boot entries", func() {
+		Expect(grub.Install(i)).To(Succeed())
+		runner.ClearCmds()
+
+		err := grub.SetKernelCmdline(i.Target, "quiet", bootloader.DefaultBootID, "7")
+		Expect(err).To(MatchError(ContainSubstring("boot entry '7' not found")))
+		// no entry is modified if any is missing
+		Expect(runner.GetCmds()).To(BeEmpty())
+
+		_, err = grub.KernelCmdline(i.Target, "../../grubenv")
+		Expect(err).To(MatchError(ContainSubstring("invalid boot entry ID")))
 	})
 })

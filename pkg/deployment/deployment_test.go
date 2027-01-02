@@ -1,5 +1,5 @@
 /*
-Copyright © 2025-2026 SUSE LLC
+Copyright © 2025-2027 SUSE LLC
 SPDX-License-Identifier: Apache-2.0
 
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -227,6 +227,14 @@ var _ = Describe("Deployment", Label("deployment"), func() {
 			rD, err := deployment.Parse(s, "/some/dir")
 			Expect(err).NotTo(HaveOccurred())
 			Expect(rD.Disks[0].Partitions[0].Label).To(Equal("NEWEFI"))
+			// the temporary file used for the atomic write is gone
+			Expect(vfs.Exists(tfs, "/some/dir/etc/elemental/deployment.yaml.tmp")).To(BeFalse())
+		})
+		It("composes the system kernel command line", func() {
+			d := deployment.DefaultDeployment()
+			Expect(d.SystemKernelCmdline("rootflags=subvol=foo")).To(Equal("root=LABEL=SYSTEM rootflags=subvol=foo"))
+			d.BootConfig = &deployment.BootConfig{KernelCmdline: "console=ttyS0 quiet"}
+			Expect(d.SystemKernelCmdline("rootflags=subvol=foo")).To(Equal("root=LABEL=SYSTEM rootflags=subvol=foo console=ttyS0 quiet"))
 		})
 		It("throws a warning trying to read a non existing deployment", func() {
 			_, err := deployment.Parse(s, "/some/dir")

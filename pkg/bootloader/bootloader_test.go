@@ -1,5 +1,5 @@
 /*
-Copyright © 2022-2026 SUSE LLC
+Copyright © 2022-2027 SUSE LLC
 SPDX-License-Identifier: Apache-2.0
 
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -56,5 +56,11 @@ var _ = Describe("Bootloader tests", Label("bootloader", "grub", "none"), func()
 		Expect(b).To(BeNil())
 		Expect(err).To(HaveOccurred())
 		Expect(errors.Is(err, errors.ErrUnsupported)).To(BeTrue(), err.Error())
+	})
+	It("None bootloader does not support kernel command line management", func() {
+		b := bootloader.NewNone(s)
+		_, err := b.KernelCmdline("/boot", "active")
+		Expect(errors.Is(err, errors.ErrUnsupported)).To(BeTrue())
+		Expect(errors.Is(b.SetKernelCmdline("/boot", "quiet", "active"), errors.ErrUnsupported)).To(BeTrue())
 	})
 })

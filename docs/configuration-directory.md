@@ -74,6 +74,7 @@ iso:
 * `bootloader` - Required; Specifies the bootloader that will load the operating system.
 * `kernelCmdLine` - Optional; Parameters to add to the kernel when the operating system boots up. The tool itself defines the essential parameters to boot (e.g. `root=LABEL=SYSTEM`),
    the string provided here is simply concatenated after them in order to provide a mechanism to include additional custom parameters.
+   It can be changed on installed systems with `elemental3ctl kargs`, see the [Kernel Command Line Guide](kernel-command-line.md).
 * `raw` - Required for RAW and qcow2 images; Specifies disk image configurations.
   * `diskSize` - Required; Specifies the size of the resulting disk image. For qcow2 images this is the virtual disk size.
 * `iso` - Required for ISO images; Specifies ISO image configurations.

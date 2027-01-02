@@ -19,3 +19,6 @@ package action
 
 // ResolveOverlayPaths exposes resolveOverlayPaths for testing
 var ResolveOverlayPaths = resolveOverlayPaths
+
+// PrintKernelArgsState exposes printKernelArgsState for testing
+var PrintKernelArgsState = printKernelArgsState

@@ -1,5 +1,5 @@
 /*
-Copyright © 2025-2026 SUSE LLC
+Copyright © 2025-2027 SUSE LLC
 SPDX-License-Identifier: Apache-2.0
 
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -706,6 +706,17 @@ func (d Deployment) BaseKernelCmdline() string {
 	return fmt.Sprintf("root=LABEL=%s", d.GetSystemLabel())
 }
 
+// SystemKernelCmdline returns the full kernel command line to boot the system. It is composed of
+// the base kernel command line, the given snapshotter specific arguments (e.g. the root subvolume)
+// and the user defined kernel command line stored in the bootloader configuration.
+func (d Deployment) SystemKernelCmdline(snapshotterArgs string) string {
+	userArgs := ""
+	if d.BootConfig != nil {
+		userArgs = d.BootConfig.KernelCmdline
+	}
+	return strings.TrimSpace(fmt.Sprintf("%s %s %s", d.BaseKernelCmdline(), snapshotterArgs, userArgs))
+}
+
 // RecoveryKernelCmdline returns the base kernel command line for the current deployment
 func (d Deployment) RecoveryKernelCmdline() string {
 	var label string
@@ -929,16 +940,9 @@ func (d Deployment) DeepCopy() (*Deployment, error) {
 // script paths.
 func (d *Deployment) WriteDeploymentFile(s *sys.System, root string) error {
 	path := filepath.Join(root, deploymentFile)
-	if ok, _ := vfs.Exists(s.FS(), path); !ok {
-		err := vfs.MkdirAll(s.FS(), filepath.Dir(path), vfs.DirPerm)
-		if err != nil {
-			return fmt.Errorf("creating elemental directory: %w", err)
-		}
-	} else {
-		err := s.FS().Remove(path)
-		if err != nil {
-			return fmt.Errorf("removing previous deployment file: %w", err)
-		}
+	err := vfs.MkdirAll(s.FS(), filepath.Dir(path), vfs.DirPerm)
+	if err != nil {
+		return fmt.Errorf("creating elemental directory: %w", err)
 	}
 
 	dep, err := d.DeepCopy()
@@ -970,9 +974,18 @@ func (d *Deployment) WriteDeploymentFile(s *sys.System, root string) error {
 	dataStr := string(data)
 	dataStr = "# self-generated content, do not edit\n\n" + dataStr
 
-	err = s.FS().WriteFile(path, []byte(dataStr), 0444)
+	// Write to a temporary file and rename it over the previous deployment file, so the
+	// deployment file is never missing or truncated, even if interrupted.
+	tmpPath := path + ".tmp"
+	_ = s.FS().Remove(tmpPath)
+	err = s.FS().WriteFile(tmpPath, []byte(dataStr), 0444)
 	if err != nil {
-		return fmt.Errorf("writing deployment file '%s': %w", path, err)
+		return fmt.Errorf("writing deployment file '%s': %w", tmpPath, err)
+	}
+	err = s.FS().Rename(tmpPath, path)
+	if err != nil {
+		_ = s.FS().Remove(tmpPath)
+		return fmt.Errorf("renaming deployment file '%s': %w", path, err)
 	}
 	return nil
 }

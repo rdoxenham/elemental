@@ -1,5 +1,5 @@
 /*
-Copyright © 2022-2026 SUSE LLC
+Copyright © 2022-2027 SUSE LLC
 SPDX-License-Identifier: Apache-2.0
 
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -29,6 +29,11 @@ type Bootloader interface {
 	InstallLive(i InstallCtx) error
 	InstallNetboot(i InstallCtx) error
 	Prune(rootPath, espDir string, keepEntryIDs []int) error
+
+	// KernelCmdline returns the kernel command line of an existing boot entry in the given ESP.
+	KernelCmdline(espDir, entryID string) (string, error)
+	// SetKernelCmdline sets the kernel command line of the given existing boot entries in the given ESP.
+	SetKernelCmdline(espDir, cmdline string, entryIDs ...string) error
 }
 
 // InstallCtx defines the parameters requierd by the bootloader to perform an installation
@@ -90,6 +95,14 @@ func (n *None) InstallNetboot(_ InstallCtx) error {
 func (n *None) Prune(_, _ string, _ []int) error {
 	n.s.Logger().Info("Skipping bootloader pruning")
 	return nil
+}
+
+func (n *None) KernelCmdline(_, _ string) (string, error) {
+	return "", fmt.Errorf("reading kernel command line with bootloader '%s': %w", BootNone, errors.ErrUnsupported)
+}
+
+func (n *None) SetKernelCmdline(_, _ string, _ ...string) error {
+	return fmt.Errorf("setting kernel command line with bootloader '%s': %w", BootNone, errors.ErrUnsupported)
 }
 
 func New(name string, s *sys.System) (Bootloader, error) {

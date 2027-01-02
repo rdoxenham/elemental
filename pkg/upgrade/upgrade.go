@@ -1,5 +1,5 @@
 /*
-Copyright © 2025-2026 SUSE LLC
+Copyright © 2025-2027 SUSE LLC
 SPDX-License-Identifier: Apache-2.0
 
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -188,14 +188,12 @@ func (u Upgrader) Upgrade(d *deployment.Deployment) (err error) {
 		}
 	}
 
-	cmdline := ""
 	initrdExts := []string{}
 	if d.BootConfig != nil {
-		cmdline = d.BootConfig.KernelCmdline
 		initrdExts = d.BootConfig.InitrdExtensions
 	}
 
-	kernelCmdline := strings.TrimSpace(fmt.Sprintf("%s %s %s", d.BaseKernelCmdline(), uh.GenerateKernelCmdline(trans), cmdline))
+	kernelCmdline := d.SystemKernelCmdline(uh.GenerateKernelCmdline(trans))
 	recKernelCmdline := ""
 	if d.GetRecoveryPartition() != nil {
 		recKernelCmdline = strings.TrimSpace(fmt.Sprintf("%s %s", d.RecoveryKernelCmdline(), d.Installer.KernelCmdline))

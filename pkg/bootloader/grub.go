@@ -1,5 +1,5 @@
 /*
-Copyright © 2022-2026 SUSE LLC
+Copyright © 2022-2027 SUSE LLC
 SPDX-License-Identifier: Apache-2.0
 
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -718,6 +718,62 @@ func (g *Grub) updateBootEntries(espDir string, newEntries ...*grubBootEntry) er
 	g.s.Logger().Debug("grub2-editenv stdout: %s", string(stdOut))
 
 	return err
+}
+
+// KernelCmdline returns the kernel command line of an existing boot entry in the given ESP.
+func (g Grub) KernelCmdline(espDir, entryID string) (string, error) {
+	entryPath, err := g.bootEntryPath(espDir, entryID)
+	if err != nil {
+		return "", err
+	}
+
+	// Parse the output directly instead of using readGrubEnv, the kernel command line
+	// is kept verbatim (no quote handling, comments stripping or variables expansion).
+	stdOut, err := g.s.Runner().Run("grub2-editenv", entryPath, "list")
+	if err != nil {
+		return "", fmt.Errorf("reading boot entry '%s': %w", entryID, err)
+	}
+	for line := range strings.SplitSeq(string(stdOut), "\n") {
+		if cmdline, ok := strings.CutPrefix(line, "cmdline="); ok {
+			return strings.TrimSpace(cmdline), nil
+		}
+	}
+	return "", fmt.Errorf("boot entry '%s' has no kernel command line", entryID)
+}
+
+// SetKernelCmdline sets the kernel command line of the given existing boot entries in the given ESP.
+// Any other boot entry attribute is preserved.
+func (g Grub) SetKernelCmdline(espDir, cmdline string, entryIDs ...string) error {
+	// Check all entries exist before modifying any of them
+	paths := make([]string, len(entryIDs))
+	for i, id := range entryIDs {
+		entryPath, err := g.bootEntryPath(espDir, id)
+		if err != nil {
+			return err
+		}
+		paths[i] = entryPath
+	}
+
+	for i, entryPath := range paths {
+		stdOut, err := g.s.Runner().Run("grub2-editenv", entryPath, "set", fmt.Sprintf("cmdline=%s", cmdline))
+		g.s.Logger().Debug("grub2-editenv stdout: %s", string(stdOut))
+		if err != nil {
+			return fmt.Errorf("setting kernel command line of boot entry '%s': %w", entryIDs[i], err)
+		}
+	}
+	return nil
+}
+
+// bootEntryPath returns the path of the given boot entry and fails if it does not exist.
+func (g Grub) bootEntryPath(espDir, entryID string) (string, error) {
+	if entryID == "" || strings.ContainsRune(entryID, filepath.Separator) {
+		return "", fmt.Errorf("invalid boot entry ID '%s'", entryID)
+	}
+	entryPath := filepath.Join(espDir, "loader", "entries", entryID)
+	if ok, _ := vfs.Exists(g.s.FS(), entryPath); !ok {
+		return "", fmt.Errorf("boot entry '%s' not found in '%s'", entryID, espDir)
+	}
+	return entryPath, nil
 }
 
 func (g Grub) writeBootEntry(espDir string, entry *grubBootEntry) error {
