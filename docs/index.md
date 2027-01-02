@@ -50,6 +50,7 @@ It is responsible for:
 - Kernel module management
 - OCI image deployment
 - Runtime system administration tasks
+- Day-2 configuration
 
 In practice, `elemental3ctl` runs on target systems and manages their lifecycle throughout deployment and operation.
 
@@ -63,4 +64,5 @@ In practice, `elemental3ctl` runs on target systems and manages their lifecycle 
 * [Configuration Directory Guide](configuration-directory.md) - for users and/or consumers interested in checking configration options.
 * [Filesystem Layout Guide](filesystem.md) - for users and/or consumers interested in knowing the system layout and the nuances of data persistency across updates.
 * [Elemental and Ignition Integration](ignition-integration.md) - for consumers interested in understanding the nuances and capabilities of Ignition in the scope of Elemental.
+* [Day-2 Configuration Guide](day2-configuration.md) - for users interested in changing the configuration of installed systems.
 * [Troubleshooting Guide](troubleshooting.md) - guide for users and consumers in troubleshooting a running system.
